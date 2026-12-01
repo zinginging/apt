@@ -1,3 +1,4 @@
+import base64
 import json
 import tempfile
 import unittest
@@ -25,6 +26,13 @@ class LogEvidenceTests(unittest.TestCase):
             records = dict(load_indexed_records(index, scene / "data"))
             self.assertEqual("echo one\necho two", records["shell"]["raw_text"])
             self.assertEqual(["second"], analyze_records(records.items())["physical_id_set"])
+
+    def test_encoded_health_query_alone_is_not_an_attack(self):
+        script = "Test-NetConnection localhost -Port 1234"
+        encoded = base64.b64encode(script.encode("utf-16le")).decode()
+        record = {"_source_path": "data/test/ecar.json", "object": "PROCESS", "action": "CREATE",
+                  "properties": {"command_line": "powershell -EncodedCommand " + encoded}}
+        self.assertEqual([], analyze_records([("query", record)])["physical_id_set"])
 
     def test_certificate_link_works_in_reverse_order_and_keeps_uid_case(self):
         events = [

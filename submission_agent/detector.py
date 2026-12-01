@@ -18,7 +18,8 @@ SIGNATURES = [
     ("TA0005", 9, r"local proxy-library load"),
     ("TA0011", 8, r"self-issued public-ip certificate"),
     ("TA0001", 8, r"(?:/\.\./|\.\./\.\./|/etc/passwd\?|(?:cmd|powershell)(?:\.exe)?\s+/c\b.*(?:cgi|wwwroot)|\bwebshell\b)"),
-    ("TA0002", 9, r"\b(?:encodedcommand|frombase64string|invoke-expression|downloadstring)\b|\b(?:powershell|pwsh)(?:\.exe)?[^\n]{0,180}\s-(?:enc|enco)\s+[a-z0-9+/=]{12,}"),
+    ("TA0002", 9, r"\b(?:frombase64string|invoke-expression|downloadstring)\b|\b(?:powershell|pwsh)(?:\.exe)?[^\n]{0,180}\s-(?:enc|enco)\s+[a-z0-9+/=]{12,}"),
+    ("TA0002", 8, r"\bencodedcommand\b"),
     ("TA0002", 8, r"\b(?:mshta|regsvr32)(?:\.exe)?[^\n]{0,150}https?://|\b(?:curl|wget)\b[^\n|]{0,200}\|\s*(?:ba)?sh\b|\bwmic\b[^\n]{0,120}\bprocess\s+call\s+create\b"),
     ("TA0002", 4, r"\b(?:powershell|pwsh)(?:\.exe)?[ \t]+[^\n]+|\brundll32(?:\.exe)?\s+\S+"),
     ("TA0003", 8, r"\\currentversion\\run(?:once)?\b|\b(?:schtasks(?:\.exe)?\s+/create|sc(?:\.exe)?\s+create)\b[^\n]*(?:\\(?:temp|appdata|users\\public)\\|powershell|cmd\.exe)|(?:echo|cat|tee|>>)[^\n]{0,180}(?:authorized_keys|/etc/cron\.)"),
@@ -50,7 +51,12 @@ def classify(text, parent, event_id, source):
     hits = {}
     for tactic, strength, rule in RULES:
         if strength > hits.get(tactic, (0, ""))[0] and (match := rule.search(text)):
-            hits[tactic] = (strength, match[0][:80])
+            # A successfully decoded command provides inspectable evidence. Encoding
+            # alone is weak; other rules can still identify the decoded behavior.
+            if match[0] == "encodedcommand" and " encodedcommand " in text:
+                strength = 4
+            if strength > hits.get(tactic, (0, ""))[0]:
+                hits[tactic] = (strength, match[0][:80])
     if OFFICE.search(parent) and SHELL.search(text):
         hits["TA0002"] = (9, "office-child")
         hits["TA0001"] = (7, "office-child")
