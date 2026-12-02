@@ -10,7 +10,8 @@ import traceback
 from pathlib import Path
 from typing import Any, Iterator
 
-from .detector import analyze_records
+from .investigation import analyze_records
+from .model import Gateway
 
 
 TACTIC_RE = re.compile(r"^TA\d{4}$")
@@ -64,25 +65,21 @@ def _run_multi_scenario(
     scenarios: list[tuple[str, Path, Path]],
 ) -> int:
     answer_root.mkdir(parents=True, exist_ok=True)
+    for name, _, _ in scenarios:
+        (answer_root / name / "predict.json").unlink(missing_ok=True)
+    gateway = Gateway.configured()
     failures = 0
-    for name, index_path, data_dir in scenarios:
+    for position, (name, index_path, data_dir) in enumerate(scenarios):
         target_dir = answer_root / name
         try:
             print(f"[runner] scenario={name}", file=sys.stderr)
-            prediction = analyze_records(load_indexed_records(index_path, data_dir))
+            gateway.begin_scene(len(scenarios) - position)
+            prediction = analyze_records(load_indexed_records(index_path, data_dir), gateway)
             validate_prediction(prediction)
             _write_prediction(target_dir / "predict.json", prediction)
         except Exception:
             failures += 1
             print(f"场景 {name}\n{traceback.format_exc()}", file=sys.stderr)
-            try:
-                target_dir.mkdir(parents=True, exist_ok=True)
-                _write_prediction(
-                    target_dir / "predict.json",
-                    {"ta_physical_ids": {}, "physical_id_set": []},
-                )
-            except Exception:
-                pass
     if not failures:
         _mark_done(answer_root)
     return 1 if failures else 0

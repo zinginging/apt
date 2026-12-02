@@ -2,7 +2,7 @@ ARG PYTHON_BASE=python:3.12-slim-bookworm@sha256:8a7e7cc04fd3e2bd787f7f24e22d5d1
 FROM ${PYTHON_BASE}
 
 LABEL org.opencontainers.image.title="DataCon APT log analysis agent"
-LABEL org.opencontainers.image.version="1.0.0"
+LABEL org.opencontainers.image.version="2.0.0"
 LABEL contest.contract.version="2"
 LABEL contest.runner.module="submission_agent.runner"
 

@@ -1,4 +1,4 @@
-"""Recurring behavior templates, without host names, record IDs or labels."""
+"""Normalize variable text for within-scene frequency estimates."""
 import hashlib
 import re
 from functools import lru_cache
@@ -15,7 +15,3 @@ VARIABLES = re.compile(
 def signature(value):
     # Keep options, command names, and file extensions, abstract changing values.
     return hashlib.blake2s(VARIABLES.sub("~", value).encode(), digest_size=10).hexdigest()
-
-
-def profile_keys(text, source, event_id):
-    return signature(source + ":" + event_id + ":" + text), signature("launch:" + text.split("\n", 1)[0])
